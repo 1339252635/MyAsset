@@ -1,0 +1,76 @@
+name: iOS Build & Test
+
+on:
+  push:
+    branches: [ master, main ]
+  pull_request:
+    branches: [ master, main ]
+
+jobs:
+  build:
+    name: Build and Test
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    
+    - name: Select Xcode Version
+      run: |
+        sudo xcode-select -s /Applications/Xcode_15.0.app/Contents/Developer
+        xcodebuild -version
+    
+    - name: Build Project
+      run: |
+        cd MyAsset
+        xcodebuild clean build \
+          -project MyAsset.xcodeproj \
+          -scheme MyAsset \
+          -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.0' \
+          -allowProvisioningUpdates \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO
+    
+    - name: Run Tests
+      run: |
+        cd MyAsset
+        xcodebuild test \
+          -project MyAsset.xcodeproj \
+          -scheme MyAsset \
+          -destination 'platform=iOS Simulator,name=iPhone 15 Pro,OS=17.0' \
+          -allowProvisioningUpdates \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO
+      continue-on-error: true
+    
+    - name: Archive Build Logs
+      if: failure()
+      uses: actions/upload-artifact@v3
+      with:
+        name: build-logs
+        path: |
+          ~/Library/Developer/Xcode/DerivedData/*/Logs/
+        retention-days: 7
+
+  analyze:
+    name: Code Analysis
+    runs-on: macos-latest
+    
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    
+    - name: Select Xcode Version
+      run: |
+        sudo xcode-select -s /Applications/Xcode_15.0.app/Contents/Developer
+    
+    - name: Run Static Analysis
+      run: |
+        cd MyAsset
+        xcodebuild analyze \
+          -project MyAsset.xcodeproj \
+          -scheme MyAsset \
+          -destination 'platform=iOS Simulator,name=iPhone 15 Pro' \
+          CODE_SIGN_IDENTITY="" \
+          CODE_SIGNING_REQUIRED=NO
+      continue-on-error: true
